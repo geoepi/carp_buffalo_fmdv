@@ -15,13 +15,21 @@
           "carrier_1","carrier_2","carrier_3",
           "recovered"],
 
-  "p_start": [0.06156, 0.219052, 0.027334, 0.692054],
+  "p_start": {
+  "maternal_immunity": 0.06156,
+  "susceptible": 0.219052,
+  "exposed": 0,
+  "infectious": 0,
+  "carrier": 0.072999,
+  "recovered": 0.646389
+  },
 
   "seed": 87,
   "n_buff": 1000,
   "n_inf": 2,
   "n_yrs": 10,
-  "n_reps": 500,
+  "n_reps": 1000,
 
-  "output_file": "outputs/sat1"
+  "output_file": "outputs/sat1_basic_mod/sat1",
+  "plot_col": "#2266aa"
 }

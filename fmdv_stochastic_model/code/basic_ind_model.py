@@ -8,21 +8,27 @@ import pandas
 import scipy
 import joblib
 
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import seaborn
 
 import argparse
 import json
+import sys
+import datetime
+from pathlib import Path
+import os
 
 
 # Set up classes for data storage
-
+@dataclass
 class Buffalo:
     state: str
     age: float
 
     def age_update(self, time_step):
-        self.age += time_step
+        self.age += time_step/365.25 # turn daily time step to year to track age
 
     def __post_init__(self):
         self.age = float(self.age)
@@ -43,8 +49,6 @@ class History:
             for b in herd)
 
         self.state.append(new_states)
-
-        #return(new_states['exposed'] + new_states['infectious'] + new_states['carrier'])
 
     def to_dataframe(self):
         '''Convert to something more useful.'''
@@ -178,8 +182,8 @@ class Recovery(Event):
             return numpy.inf
 
     def get_state_change(self, rng, herd, index):
-        herd[index].state = rng.choice(['carrier_1', 'recovered'],
-                           p=[self.carrier_probability, 1-self.carrier_probability])
+        herd[index].state = str(rng.choice(['carrier_1', 'recovered'],
+                           p=[self.carrier_probability, 1-self.carrier_probability]))
         return herd
 
 
@@ -258,12 +262,13 @@ def simulate(events, time_span, herd_start, seed=None):
     history = History()
     while True:
 
-        n_inf = history.update(time, herd)
+        history.update(time, herd)
 
         if time >= time_end:
             break  # Exit the `while` loop
-        #if n_inf == 0:
-        #   break
+        if not any(b.state in ('exposed', 'infectious',
+                               'carrier_1', 'carrier_2', 'carrier_3') for b in herd):
+            break
 
         herd_event_next = []
         buff_event_next = collections.namedtuple("buff_event_next", ['buff_index','time','event_type'])
@@ -278,9 +283,9 @@ def simulate(events, time_span, herd_start, seed=None):
             next_e = buff_event_next(i, t_next, events[i_next])
             herd_event_next.append(next_e)
 
-        next_event = min(herd_event_next, key = key_tune)   
+        next_event = min(herd_event_next, key = key_tune)
         time_next = time + next_event.time
-        if time_next <= time_end:
+        if time <= time_end:
             time = time_next
             # Find the position of the minimum in `waiting_times`
             # to find the corresponding event in `events`
@@ -295,12 +300,21 @@ def simulate(events, time_span, herd_start, seed=None):
 
     return history.to_dataframe()
 
-def run_one(seed = None):
+
+
+
+def run_one(parameters, seed = None):
+    '''Initiate herd and run one replicate of the simulation'''
     rng = numpy.random.default_rng(seed)
 
+    n_buff = parameters['n_buff']
+    n_inf = parameters['n_inf']
+    n_yrs = parameters['n_yrs']
+    states = parameters['states']
+    p_start = expand_p_start(parameters['p_start'], states)
+    p_start = p_start / p_start.sum()   # removes tiny floating-point error
 
     herd_start = []
-
 
     for i in range(n_buff-n_inf):
         buff_state = str(rng.choice(states, p = p_start))
@@ -325,17 +339,29 @@ def run_one(seed = None):
         # etc
     )
 
-    result = simulate(events, (0, 365*n_yrs), herd_start, rng)
-    #result = result[['maternal_immunity','susceptible','infectious','carrier','recovered']]
+    result = simulate(events, (0, 365.25*n_yrs), herd_start, rng)
     return result
 
 # Read in parameters and set them up correctly
 
+required_keys = [
+    'birth_mean_waiting_time', 'death_mean_waiting_time', 'waning_mean_waiting_time',
+    'acute_transmission_rate', 'carrier_transmission_rate',
+    'progression_mean_waiting_time', 'recovery_mean_waiting_time',
+    'carrier_probability', 'carrier_recovery_mean_waiting_time',
+    'states', 'p_start',
+    'seed', 'n_buff', 'n_inf', 'n_yrs', 'n_reps', 'output_file',
+]
+
 def load_params(path):
     with open(path) as f:
         params = json.load(f)
+    # Fail early on missing keys
+    missing = [k for k in required_keys if k not in params]
+    if missing:
+        raise KeyError(f"parameter file is missing: {missing}")
     # Fail early on bad probabilities
-    total = sum(params["p_start"])
+    total = sum(params["p_start"].values())
     if not numpy.isclose(total, 1.0):
         raise ValueError(f"state_probs sum to {total}, not 1")
     return params
@@ -348,8 +374,135 @@ def parse_args():
                         help="override the seed in the parameter file")
     return parser.parse_args()
 
+
+carriers = ['carrier_1','carrier_2','carrier_3']
+
+def expand_p_start(p_start, states):
+    '''Split the pooled 'carrier' probability equally across the carrier stages
+    and return probabilities in the same order as `states`.'''
+    p = dict(p_start)
+    carrier_total = p.pop('carrier')
+    for s in carriers:
+        p[s] = carrier_total / len(carriers)
+    return numpy.array([p[s] for s in states])
+
+
+# Set up to run simulations & print outputs
 args = parse_args()
-parameterss = load_params(args.params)
+parameters = load_params(args.params)
+if args.seed is not None:
+    parameters['seed'] = args.seed
 
-print(parameters)
+n_yrs = parameters['n_yrs']
+n_reps = parameters['n_reps']
+seed = parameters['seed']
 
+rng = numpy.random.default_rng(seed)
+rngs = rng.spawn(n_reps)
+
+n_workers = int(os.environ.get("SLURM_CPUS_PER_TASK", 16)) #Should assign 16, but just in case
+reps = joblib.Parallel(n_jobs=n_workers, verbose = 5)(joblib.delayed(run_one)(parameters, rng) for rng in rngs)
+
+
+# Save and summarize the outputs
+out = Path(parameters['output_file'])
+out.parent.mkdir(parents=True, exist_ok=True)
+
+# Pickle: saves the list as-is
+pandas.to_pickle(reps, f"{out}_reps.pkl")
+
+# Feather: one long table, with the replicate number as a column
+combined = pandas.concat(reps, keys=range(n_reps), names=['rep']).reset_index()
+combined.to_feather(f"{out}_reps.feather")
+
+# Pull out number of extictions & time to extinctions
+# Write the parameters and results into text file
+
+reps_extinct = []
+inf_states = ['exposed','infectious','carrier']
+
+for i in range(0,n_reps):
+    extinction_day = reps[i].index[-1]
+    rep_i = reps[i]
+    final_infected = rep_i[inf_states].iloc[-1].sum()
+
+    extinction = bool(final_infected == 0)
+
+
+    new_row = {'extinction': extinction, 'extinction_day': extinction_day, 'final_infected': final_infected}
+    reps_extinct.append(new_row)
+
+reps_extinct = pandas.DataFrame(reps_extinct)
+
+extinct = reps_extinct.query("extinction == True")
+
+n_extinct = len(extinct)
+prop_extinct = n_extinct / n_reps
+median_day = extinct['extinction_day'].median()   # NaN if no replicate went extinct
+mean_day = extinct['extinction_day'].mean()
+
+report_file = f"{out}_report.txt"
+with open(report_file, "w") as f:
+    f.write("Buffalo disease model run\n")
+    f.write(f"Date:    {datetime.datetime.now():%Y-%m-%d %H:%M}\n")
+    f.write(f"Command: {' '.join(sys.argv)}\n")
+    f.write(f"Seed:    {seed}\n\n")
+
+    f.write("Parameters used\n")
+    f.write("---------------\n")
+    f.write(json.dumps(parameters, indent=2))
+    f.write("\n\n")
+
+    f.write("Extinction summary\n")
+    f.write("------------------\n")
+    f.write(f"Replicates:                     {n_reps}\n")
+    f.write(f"Pathogen went extinct:          {n_extinct} ({prop_extinct:.1%})\n")
+    f.write(f"Pathogen persisted:             {n_reps - n_extinct}\n")
+    f.write(f"Median extinction time (days): {median_day:.0f}\n")
+    f.write(f"Mean extinction time (days):   {mean_day:.0f}\n")
+
+
+# calculate mean infected individuals each day for all reps (well, every 30 days)
+
+reps_mean_inf = []
+n_day = []
+
+for d in range(0, int(365.25*n_yrs), 30):
+  n_day = []
+  for i in range(0,n_reps):
+    row = reps[i].asof(d)
+    n = row['infectious'] + row['carrier'] + row['exposed']
+    n_day.append(n)
+
+  n_avg = sum(n_day)/len(n_day)
+  day_mean = {'day': d, 'avg_infected': n_avg}
+  reps_mean_inf.append(day_mean)
+
+reps_mean_inf = pandas.DataFrame(reps_mean_inf)
+
+# Plot # infected individuals over time for each simulation & avg
+col = parameters["plot_col"]
+
+fig1, ax1 = plt.subplots(figsize=(10, 3.5))
+plt.xlim(0,365.25*n_yrs)
+
+for i in range(0,n_reps):
+    reps[i]['total_infected'] = reps[i]['exposed'] + reps[i]['infectious'] + reps[i]['carrier']
+    reps[i]['total_infected'].plot(ax=ax1, color = col, alpha = 1, lw = 0.1)
+
+reps_mean_inf.plot(ax=ax1, x = 'day', y = 'avg_infected', color = 'black', lw = 1)
+fig1.savefig(f"{out}_num_inf.png", dpi=300, bbox_inches="tight")
+plt.close(fig1)
+
+# Plot density plot for extinction time
+reps_extinct_true = reps_extinct.query("extinction == True")
+
+fig2, ax2 = plt.subplots(figsize=(10, 2))
+plt.xlim(0,365.25*n_yrs)
+plt.tick_params(left=False, labelleft=False)
+
+seaborn.kdeplot(data=reps_extinct_true, x="extinction_day",
+                cut = 0, color = col, fill = True)
+
+fig2.savefig(f"{out}_ext_yr.png", dpi=300, bbox_inches="tight")
+plt.close(fig2)

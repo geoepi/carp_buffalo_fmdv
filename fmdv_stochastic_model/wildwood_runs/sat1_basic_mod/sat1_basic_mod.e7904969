@@ -1,0 +1,21 @@
+##hpcman.jobs={'runid':'7904969','runname':'sat1_basic_mod','host':'beech0','wd':'/home/zoo/carpesar/buff_fmdv_model','taskid':''}
+Set PIXI_HOME to a writeable directory to enable use of --global installs.
+[Parallel(n_jobs=16)]: Using backend LokyBackend with 16 concurrent workers.
+[Parallel(n_jobs=16)]: Done  40 tasks      | elapsed: 72.1min
+[Parallel(n_jobs=16)]: Done 130 tasks      | elapsed: 212.4min
+[Parallel(n_jobs=16)]: Done 256 tasks      | elapsed: 403.5min
+[Parallel(n_jobs=16)]: Done 418 tasks      | elapsed: 637.6min
+[Parallel(n_jobs=16)]: Done 616 tasks      | elapsed: 928.6min
+[Parallel(n_jobs=16)]: Done 850 tasks      | elapsed: 1274.4min
+[Parallel(n_jobs=16)]: Done 1000 out of 1000 | elapsed: 1490.4min finished
+/fs2/home/zoo/carpesar/buff_fmdv_model/code/basic_ind_model.py:504: UserWarning: Dataset has 0 variance; skipping density estimate. Pass `warn_singular=False` to disable this warning.
+  seaborn.kdeplot(data=reps_extinct_true, x="extinction_day",
+	Memory (kb):                       3523160
+	# SWAP  (freq):                    0
+	# Waits (freq):                    8958656
+	CPU (percent):                     1573%
+	Time (seconds):                    89584.60
+	Time (hh:mm:ss.ms):                24:53:04
+	System CPU Time (seconds):         198.59
+	User   CPU Time (seconds):         1409505.75
+	Full Command:                      bash sat1_basic_mod/sat1_basic_mod.commands

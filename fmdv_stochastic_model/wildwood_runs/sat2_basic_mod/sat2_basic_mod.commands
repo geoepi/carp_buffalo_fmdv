@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Added by hpcman queue submit
+
+bash ./run_model.sh code/basic_ind_model.py params/sat_2_params.json

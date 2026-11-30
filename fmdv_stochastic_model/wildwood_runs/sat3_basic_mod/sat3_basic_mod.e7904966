@@ -1,0 +1,19 @@
+##hpcman.jobs={'runid':'7904966','runname':'sat3_basic_mod','host':'beech0','wd':'/home/zoo/carpesar/buff_fmdv_model','taskid':''}
+Set PIXI_HOME to a writeable directory to enable use of --global installs.
+[Parallel(n_jobs=16)]: Using backend LokyBackend with 16 concurrent workers.
+[Parallel(n_jobs=16)]: Done  40 tasks      | elapsed: 123.8min
+[Parallel(n_jobs=16)]: Done 130 tasks      | elapsed: 369.0min
+[Parallel(n_jobs=16)]: Done 256 tasks      | elapsed: 707.3min
+[Parallel(n_jobs=16)]: Done 418 tasks      | elapsed: 1124.0min
+[Parallel(n_jobs=16)]: Done 616 tasks      | elapsed: 1652.4min
+[Parallel(n_jobs=16)]: Done 850 tasks      | elapsed: 2218.3min
+[Parallel(n_jobs=16)]: Done 1000 out of 1000 | elapsed: 2592.5min finished
+	Memory (kb):                       2621728
+	# SWAP  (freq):                    0
+	# Waits (freq):                    15515908
+	CPU (percent):                     1573%
+	Time (seconds):                    155713.97
+	Time (hh:mm:ss.ms):                43:15:13
+	System CPU Time (seconds):         418.53
+	User   CPU Time (seconds):         2449938.11
+	Full Command:                      bash sat3_basic_mod/sat3_basic_mod.commands

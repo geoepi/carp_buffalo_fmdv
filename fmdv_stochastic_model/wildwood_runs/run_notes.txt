@@ -1,0 +1,7 @@
+# To run the simulation:
+pixi run python code/basic_ind_model.py params/sat_1_params.json
+
+hqsub -q '*' -r Test_SAT1 -p 16 'bash ./run_model.sh code/basic_ind_model.py params/sat_1_params.json'
+
+
+Claude used to adapt model code and outputs for running with bash

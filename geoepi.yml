@@ -1,0 +1,27 @@
+schema_version: 1
+
+project_id: fmd-risk
+subproject_id: buffalo-fmdv
+
+title: Persistence of FMDV SATs in wild African Buffalo
+summary: >
+  Stochastic model to explore how variability in primary vs. secondary foot-and-mouth disease infection affects persistence in a wildlife reservoir.
+
+lead:
+  name: Sara Carpenter
+  github: saracarp
+
+status: active
+current_focus: Adding correct age-specific mortalities to recover expected model behaviour, then progressing to adding in loss of immunity & reinfection dynamics.
+
+repository:
+  canonical: geoepi/carp-buff-fmdv
+  upstream: saracarp/buffalo_fmdv
+
+compute:
+  - local
+  - Wildwood (OSU)
+
+next_milestone:
+  description: checking age structure & age specific mortality are correct; changing how model history is save to track status by age classes; adding in loss of immunity
+  target: 12-15-2026

@@ -1,0 +1,17 @@
+[workspace]
+authors = ["Sara Carpenter <>"]
+channels = ["conda-forge"]
+name = "buff_fmdv_model"
+platforms = ["linux-64"]
+version = "0.1.0"
+
+[tasks]
+
+[dependencies]
+python = "3.11.*"
+numpy = ">=2.4.6,<3"
+pandas = ">=3.1.1,<4"
+matplotlib = ">=3.11.2,<4"
+joblib = ">=1.6.0,<2"
+pyarrow = ">=26.0.1,<27"
+seaborn = ">=0.13.2,<0.14"
